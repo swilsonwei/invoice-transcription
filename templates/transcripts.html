@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ app_name }} - Transcripts</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header>
+    <h1>{{ app_name }} — Transcripts</h1>
+    <nav>
+      <a href="/">Home</a>
+      <a href="/invoices">Invoices</a>
+    </nav>
+  </header>
+  <main>
+    <section>
+      <h2>Create Transcript</h2>
+      <form id="transcript-form">
+        <label>Title <input type="text" id="title" required /></label>
+        <label>Content <textarea id="content" rows="6" required></textarea></label>
+        <button type="submit">Create</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Transcripts</h2>
+      <table id="transcripts-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Title</th>
+            <th>Created</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+
+  <dialog id="viewer">
+    <article>
+      <h3 id="viewer-title"></h3>
+      <pre id="viewer-content" style="white-space: pre-wrap"></pre>
+      <button onclick="document.getElementById('viewer').close()">Close</button>
+    </article>
+  </dialog>
+
+  <script>
+    async function fetchTranscripts() {
+      const res = await fetch('/api/transcripts');
+      const data = await res.json();
+      const tbody = document.querySelector('#transcripts-table tbody');
+      tbody.innerHTML = '';
+      for (const t of data) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${t.id}</td>
+          <td>${t.title}</td>
+          <td>${new Date(t.created_at).toLocaleString()}</td>
+          <td>
+            <button data-id="${t.id}" class="view">View</button>
+            <button data-id="${t.id}" class="delete">Delete</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      }
+
+      document.querySelectorAll('button.view').forEach(btn => {
+        btn.onclick = async () => {
+          const id = btn.getAttribute('data-id');
+          const res = await fetch(`/api/transcripts/${id}`);
+          const t = await res.json();
+          document.getElementById('viewer-title').textContent = t.title;
+          document.getElementById('viewer-content').textContent = t.content;
+          document.getElementById('viewer').showModal();
+        }
+      });
+
+      document.querySelectorAll('button.delete').forEach(btn => {
+        btn.onclick = async () => {
+          const id = btn.getAttribute('data-id');
+          const res = await fetch(`/api/transcripts/${id}`, { method: 'DELETE' });
+          if (res.status === 204) fetchTranscripts();
+        }
+      })
+    }
+
+    document.getElementById('transcript-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        title: document.getElementById('title').value,
+        content: document.getElementById('content').value
+      };
+      const res = await fetch('/api/transcripts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        (e.target).reset();
+        fetchTranscripts();
+      }
+    })
+
+    fetchTranscripts();
+  </script>
+</body>
+</html>
+
+

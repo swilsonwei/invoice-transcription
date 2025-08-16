@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ app_name }} - Invoices</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header>
+    <h1>{{ app_name }} — Invoices</h1>
+    <nav>
+      <a href="/">Home</a>
+      <a href="/transcripts">Transcripts</a>
+    </nav>
+  </header>
+  <main>
+    <section>
+      <h2>Create Invoice</h2>
+      <form id="invoice-form">
+        <div class="grid">
+          <label>Title <input type="text" id="title" required /></label>
+          <label>Amount <input type="number" id="amount" step="0.01" min="0" required /></label>
+          <label>Currency <input type="text" id="currency" value="USD" /></label>
+          <label>Status <input type="text" id="status" value="draft" /></label>
+          <label>Due Date <input type="date" id="due_date" /></label>
+        </div>
+        <label>Description <textarea id="description" rows="3"></textarea></label>
+        <button type="submit">Create</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Invoices</h2>
+      <table id="invoices-table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Title</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Due</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    async function fetchInvoices() {
+      const res = await fetch('/api/invoices');
+      const data = await res.json();
+      const tbody = document.querySelector('#invoices-table tbody');
+      tbody.innerHTML = '';
+      for (const inv of data) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${inv.id}</td>
+          <td>${inv.title}</td>
+          <td>${inv.amount} ${inv.currency}</td>
+          <td>${inv.status}</td>
+          <td>${inv.due_date || ''}</td>
+          <td>
+            <button data-id="${inv.id}" class="delete">Delete</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      }
+
+      document.querySelectorAll('button.delete').forEach(btn => {
+        btn.onclick = async () => {
+          const id = btn.getAttribute('data-id');
+          const res = await fetch(`/api/invoices/${id}`, { method: 'DELETE' });
+          if (res.status === 204) fetchInvoices();
+        }
+      })
+    }
+
+    document.getElementById('invoice-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        title: document.getElementById('title').value,
+        amount: parseFloat(document.getElementById('amount').value),
+        currency: document.getElementById('currency').value,
+        status: document.getElementById('status').value,
+        due_date: document.getElementById('due_date').value || null,
+        description: document.getElementById('description').value || null,
+      };
+      const res = await fetch('/api/invoices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        (e.target).reset();
+        fetchInvoices();
+      }
+    })
+
+    fetchInvoices();
+  </script>
+</body>
+</html>
+
+
